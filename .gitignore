@@ -1,0 +1,9 @@
+backend/test_*.txt
+backend/check.py
+backend/.env
+backend/venv/
+backend/instance/
+backend/uploads/
+backend/generated_documents/
+__pycache__/
+*.pyc
