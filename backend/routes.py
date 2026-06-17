@@ -1668,3 +1668,58 @@ def register_routes(app):
             "total_versions": len(version_list),
             "versions": version_list
         })
+    
+    @app.route("/seed-demo-data", methods=["POST"])
+    def seed_demo_data():
+
+        data = request.get_json(silent=True) or {}
+
+        seed_key = data.get("seed_key")
+
+        if seed_key != os.getenv("SEED_SECRET", "crimegpt-demo-seed"):
+            return jsonify({
+                "success": False,
+                "message": "Invalid seed key"
+            }), 403
+
+        posts = [
+            Post(post_id=1, post_name="Constable"),
+            Post(post_id=2, post_name="Head Constable"),
+            Post(post_id=3, post_name="Sub Inspector"),
+            Post(post_id=4, post_name="Inspector"),
+            Post(post_id=5, post_name="ACP")
+        ]
+
+        for post in posts:
+            db.session.merge(post)
+
+        officers = [
+            Officer(
+                officer_id=101,
+                name="Rahul Patel",
+                password="test123",
+                post_id=1
+            ),
+            Officer(
+                officer_id=102,
+                name="Amit Shah",
+                password="test123",
+                post_id=3
+            ),
+            Officer(
+                officer_id=103,
+                name="Meera Singh",
+                password="test123",
+                post_id=4
+            )
+        ]
+
+        for officer in officers:
+            db.session.merge(officer)
+
+        db.session.commit()
+
+        return jsonify({
+            "success": True,
+            "message": "Demo posts and officers seeded successfully"
+        })
