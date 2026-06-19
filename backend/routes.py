@@ -1275,11 +1275,11 @@ def register_routes(app):
                 "evidence"
             )
 
-        os.makedirs(folder_path, exist_ok=True)
+            os.makedirs(folder_path, exist_ok=True)
 
-        file_path = os.path.join(folder_path, final_filename)
+            file_path = os.path.join(folder_path, final_filename)
 
-        file.save(file_path)
+            file.save(file_path)
 
         new_evidence = Evidence(
             case_id=case_id,
@@ -1375,17 +1375,17 @@ def register_routes(app):
                 "statements"
             )
 
-        os.makedirs(folder_path, exist_ok=True)
+            os.makedirs(folder_path, exist_ok=True)
 
-        file_path = os.path.join(folder_path, final_filename)
+            file_path = os.path.join(folder_path, final_filename)
 
-        file.save(file_path)
+            file.save(file_path)
 
-        if not content:
-            content = f"Statement uploaded as file: {filename}"
+            if not content:
+                content = f"Statement uploaded as file: {filename}"
 
-        if not source:
-            source = "file"
+            if not source:
+                source = "file"
 
         new_statement = Statement(
             person_id=person_id,
