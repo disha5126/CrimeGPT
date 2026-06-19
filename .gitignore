@@ -7,3 +7,5 @@ backend/uploads/
 backend/generated_documents/
 __pycache__/
 *.pyc
+test_evidence.txt
+test_statement.txt

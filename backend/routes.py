@@ -586,23 +586,23 @@ def register_routes(app):
                 "generated_at": str(report.generated_at)
             })
 
-            return jsonify({
-                "success": True,
-                "case": {
-                    "case_id": case.case_id,
-                    "case_name": case.case_name,
-                    "created_by": case.created_by,
-                    "status": case.status,
-                    "created_at": str(case.created_at)
-                },
-                "access": access_details,
-                "people": people_list,
-                "evidence": evidence_list,
-                "case_diary": diary_list,
-                "documents": document_list,
-                "ai_summaries": ai_summary_list,
-                "consistency_reports": consistency_report_list
-            })
+        return jsonify({
+            "success": True,
+            "case": {
+                "case_id": case.case_id,
+                "case_name": case.case_name,
+                "created_by": case.created_by,
+                "status": case.status,
+                "created_at": str(case.created_at)
+            },
+            "access": access_details,
+            "people": people_list,
+            "evidence": evidence_list,
+            "case_diary": diary_list,
+            "documents": document_list,
+            "ai_summaries": ai_summary_list,
+            "consistency_reports": consistency_report_list
+        })
 
 
     @app.route("/generate-ai-summary/<int:case_id>", methods=["POST"])
