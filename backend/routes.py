@@ -8,8 +8,17 @@ import os
 import google.generativeai as genai
 from datetime import datetime
 from dotenv import load_dotenv
-from flask import request, jsonify, send_file
+from flask import request, jsonify, send_file, redirect
 from werkzeug.utils import secure_filename
+
+from storage_utils import (
+    storage_enabled,
+    upload_file_to_storage,
+    upload_bytes_to_storage,
+    update_bytes_in_storage,
+    download_from_storage,
+    create_signed_file_url
+)
 
 from models import (
     db,
@@ -1082,18 +1091,28 @@ def register_routes(app):
 
         document_text = response.text
 
-        os.makedirs("generated_documents", exist_ok=True)
-
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
         safe_document_type = document_type.replace(" ", "_").lower()
 
         filename = f"case_{case_id}_{safe_document_type}_{timestamp}.txt"
 
-        file_path = os.path.join(
-            "generated_documents",
-            filename
-        )
+        if storage_enabled():
+            file_path = f"cases/case_{case_id}/documents/{filename}"
+
+            upload_bytes_to_storage(
+                document_text.encode("utf-8"),
+                file_path,
+                "text/plain; charset=utf-8"
+            )
+
+        else:
+            os.makedirs("generated_documents", exist_ok=True)
+
+            file_path = os.path.join(
+                "generated_documents",
+                filename
+            )
 
         with open(file_path, "w", encoding="utf-8") as file:
             file.write(document_text)
@@ -1240,12 +1259,21 @@ def register_routes(app):
 
         final_filename = f"{timestamp}_{filename}"
 
-        folder_path = os.path.join(
-            UPLOAD_FOLDER,
-            "cases",
-            f"case_{case_id}",
-            "evidence"
-        )
+        if storage_enabled():
+            file_path = f"cases/case_{case_id}/evidence/{final_filename}"
+
+            upload_file_to_storage(
+                file,
+                file_path
+            )
+
+        else:
+            folder_path = os.path.join(
+                "uploads",
+                "cases",
+                f"case_{case_id}",
+                "evidence"
+            )
 
         os.makedirs(folder_path, exist_ok=True)
 
@@ -1331,12 +1359,21 @@ def register_routes(app):
 
         final_filename = f"{timestamp}_{filename}"
 
-        folder_path = os.path.join(
-            UPLOAD_FOLDER,
-            "cases",
-            f"case_{person.case_id}",
-            "statements"
-        )
+        if storage_enabled():
+            file_path = f"cases/case_{person.case_id}/statements/{final_filename}"
+
+            upload_file_to_storage(
+                file,
+                file_path
+            )
+
+        else:
+            folder_path = os.path.join(
+                "uploads",
+                "cases",
+                f"case_{person.case_id}",
+                "statements"
+            )
 
         os.makedirs(folder_path, exist_ok=True)
 
@@ -1390,19 +1427,24 @@ def register_routes(app):
 
         evidence = Evidence.query.get(evidence_id)
 
-        if not evidence:
+        if not evidence.file_path:
             return jsonify({
                 "success": False,
-                "message": "Evidence not found"
+                "message": "File path not found"
             }), 404
 
-        if not officer_has_case_access(officer_id, evidence.case_id):
+        if storage_enabled() and evidence.file_path.startswith("cases/"):
+            signed_url = create_signed_file_url(evidence.file_path)
+
+        if not signed_url:
             return jsonify({
                 "success": False,
-                "message": "Access denied"
-            }), 403
+                "message": "Could not generate signed file URL"
+            }), 500
 
-        if not evidence.file_path or not os.path.exists(evidence.file_path):
+        return redirect(signed_url)
+
+        if not os.path.exists(evidence.file_path):
             return jsonify({
                 "success": False,
                 "message": "File not found on server"
@@ -1428,27 +1470,24 @@ def register_routes(app):
 
         statement = Statement.query.get(statement_id)
 
-        if not statement:
+        if not statement.file_path:
             return jsonify({
                 "success": False,
-                "message": "Statement not found"
+                "message": "File path not found"
             }), 404
 
-        person = Person.query.get(statement.person_id)
+        if storage_enabled() and statement.file_path.startswith("cases/"):
+            signed_url = create_signed_file_url(statement.file_path)
 
-        if not person:
-            return jsonify({
-                "success": False,
-                "message": "Person not found"
-            }), 404
+            if not signed_url:
+                return jsonify({
+                    "success": False,
+                    "message": "Could not generate signed file URL"
+                }), 500
 
-        if not officer_has_case_access(officer_id, person.case_id):
-            return jsonify({
-                "success": False,
-                "message": "Access denied"
-            }), 403
+            return redirect(signed_url)
 
-        if not statement.file_path or not os.path.exists(statement.file_path):
+        if not os.path.exists(statement.file_path):
             return jsonify({
                 "success": False,
                 "message": "File not found on server"
@@ -1607,20 +1646,49 @@ def register_routes(app):
                 "message": "Access denied"
             }), 403
 
-        if not document.file_path or not os.path.exists(document.file_path):
+        if not document.file_path:
             return jsonify({
                 "success": False,
-                "message": "Document file not found"
+                "message": "Document file path not found"
             }), 404
 
-        with open(document.file_path, "r", encoding="utf-8") as file:
-            old_content = file.read()
+        if storage_enabled() and document.file_path.startswith("cases/"):
+            old_content_bytes = download_from_storage(document.file_path)
 
-        version = DocumentVersion(
-            document_id=document_id,
-            edited_by=edited_by,
-            old_content=old_content
-        )
+            old_content = old_content_bytes.decode(
+                "utf-8",
+                errors="replace"
+            )
+
+            version = DocumentVersion(
+                document_id=document_id,
+                edited_by=edited_by,
+                old_content=old_content
+            )
+
+            db.session.add(version)
+
+            update_bytes_in_storage(
+                new_content.encode("utf-8"),
+                document.file_path,
+                "text/plain; charset=utf-8"
+            )
+
+        else:
+            if not os.path.exists(document.file_path):
+                return jsonify({
+                    "success": False,
+                    "message": "Document file not found"
+                }), 404
+
+            with open(document.file_path, "r", encoding="utf-8") as file:
+                old_content = file.read()
+
+            version = DocumentVersion(
+                document_id=document_id,
+                edited_by=edited_by,
+                old_content=old_content
+            )
 
         db.session.add(version)
 
@@ -1730,3 +1798,58 @@ def register_routes(app):
             "success": True,
             "message": "Demo posts and officers seeded successfully"
         })
+    
+    @app.route("/document-file/<int:document_id>", methods=["GET"])
+    def get_document_file(document_id):
+
+        officer_id = request.args.get("officer_id")
+
+        if not officer_id:
+            return jsonify({
+                "success": False,
+                "message": "officer_id is required"
+            }), 400
+
+        officer_id = int(officer_id)
+
+        document = Document.query.get(document_id)
+
+        if not document:
+            return jsonify({
+                "success": False,
+                "message": "Document not found"
+            }), 404
+
+        if not officer_has_case_access(officer_id, document.case_id):
+            return jsonify({
+                "success": False,
+                "message": "Access denied"
+            }), 403
+
+        if not document.file_path:
+            return jsonify({
+                "success": False,
+                "message": "File path not found"
+            }), 404
+
+        if storage_enabled() and document.file_path.startswith("cases/"):
+            signed_url = create_signed_file_url(document.file_path)
+
+            if not signed_url:
+                return jsonify({
+                    "success": False,
+                    "message": "Could not generate signed file URL"
+                }), 500
+
+            return redirect(signed_url)
+
+        if not os.path.exists(document.file_path):
+            return jsonify({
+                "success": False,
+                "message": "File not found on server"
+            }), 404
+
+        return send_file(
+            document.file_path,
+            as_attachment=False
+        )
