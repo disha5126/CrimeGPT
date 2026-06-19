@@ -1114,8 +1114,8 @@ def register_routes(app):
                 filename
             )
 
-        with open(file_path, "w", encoding="utf-8") as file:
-            file.write(document_text)
+            with open(file_path, "w", encoding="utf-8") as file:
+                file.write(document_text)
 
         new_document = Document(
             case_id=case_id,
@@ -1381,11 +1381,11 @@ def register_routes(app):
 
             file.save(file_path)
 
-            if not content:
-                content = f"Statement uploaded as file: {filename}"
+        if not content:
+            content = f"Statement uploaded as file: {filename}"
 
-            if not source:
-                source = "file"
+        if not source:
+            source = "file"
 
         new_statement = Statement(
             person_id=person_id,
@@ -1436,13 +1436,13 @@ def register_routes(app):
         if storage_enabled() and evidence.file_path.startswith("cases/"):
             signed_url = create_signed_file_url(evidence.file_path)
 
-        if not signed_url:
-            return jsonify({
-                "success": False,
-                "message": "Could not generate signed file URL"
-            }), 500
+            if not signed_url:
+                return jsonify({
+                    "success": False,
+                    "message": "Could not generate signed file URL"
+                }), 500
 
-        return redirect(signed_url)
+            return redirect(signed_url)
 
         if not os.path.exists(evidence.file_path):
             return jsonify({
