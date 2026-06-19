@@ -87,6 +87,13 @@ def get_language_instruction(language):
 
 def register_routes(app):
 
+    @app.route("/", methods=["GET"])
+    def home():
+        return jsonify({
+            "success": True,
+            "message": "CrimeGPT backend is running"
+        })
+
     @app.route("/login", methods=["POST"])
     def login():
 
